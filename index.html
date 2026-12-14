@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản trị Admin — MathTypeBoard</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: "Segoe UI", system-ui, sans-serif;
+      background: #f1f5f9; color: #0f172a; font-size: 14px;
+    }
+    .topbar {
+      background: #1e3a8a; color: #fff; padding: 12px 18px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    }
+    .brand { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .container { max-width: 980px; margin: 18px auto; padding: 0 12px 40px; }
+    .card {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+      padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 10px rgba(15,23,42,0.05);
+    }
+    .login-box { max-width: 420px; margin: 60px auto; text-align: center; padding: 28px 24px; }
+    .g-btn {
+      width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      background: #fff; color: #1f2937; border: 1.5px solid #cbd5e1; border-radius: 10px;
+      padding: 12px 16px; font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .g-btn:hover { background: #f8fafc; border-color: #4285F4; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .stat { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; text-align: center; }
+    .stat .num { font-size: 22px; font-weight: 800; color: #1e3a8a; }
+    .stat .lbl { font-size: 12px; color: #64748b; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select {
+      border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 13.5px; background: #fff;
+    }
+    .btn {
+      border: 1px solid #cbd5e1; background: #fff; color: #1e293b; border-radius: 8px;
+      padding: 7px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .btn.green { background: #16a34a; border-color: #16a34a; color: #fff; }
+    .btn.p1 { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+    .btn.p2 { background: #ecfdf5; border-color: #6ee7b7; color: #047857; }
+    .btn.plife { background: #f5f3ff; border-color: #c4b5fd; color: #5b21b6; }
+    .btn.red { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 9px 8px; text-align: left; }
+    th { background: #f8fafc; font-weight: 700; color: #475569; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+    .b-pending { background: #fef3c7; color: #92400e; }
+    .b-ok { background: #dcfce7; color: #166534; }
+    .b-err { background: #fee2e2; color: #b91c1c; }
+    .msg { padding: 10px 12px; border-radius: 8px; margin-top: 12px; font-size: 13px; display: none; }
+    .msg.err { display: block; background: #fef2f2; border: 1px solid #fca5a5; color: #b91c1c; }
+    .tbl-wrap { overflow-x: auto; }
+    [hidden] { display: none !important; }
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">∑ MathTypeBoard — Trang Quản trị Admin</div>
+    <div id="adminUserBar" class="row" hidden>
+      <span id="adminEmailLbl" style="font-size:13px;"></span>
+      <button class="btn" id="btnLogout">Đăng xuất</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- LOGIN VIEW -->
+    <div id="loginView" class="card login-box">
+      <h2 style="margin:0 0 6px;">Đăng nhập Quản trị viên</h2>
+      <p style="color:#64748b;margin:0 0 18px;font-size:13.5px;">Chỉ tài khoản Gmail nằm trong danh sách <code>mtb_admins</code> trên Firebase mới có quyền phê duyệt gói.</p>
+      <button class="g-btn" id="btnGoogleLogin">
+        <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        <span>Đăng nhập bằng Google</span>
+      </button>
+      <div id="loginErr" class="msg err"></div>
+    </div>
+
+    <!-- DASHBOARD VIEW -->
+    <div id="dashView" hidden>
+      <div class="stats">
+        <div class="stat"><div class="num" id="stTotal">0</div><div class="lbl">Tổng Gmail</div></div>
+        <div class="stat"><div class="num" style="color:#d97706" id="stPending">0</div><div class="lbl">⏳ Chờ duyệt</div></div>
+        <div class="stat"><div class="num" style="color:#16a34a" id="stActive">0</div><div class="lbl">✅ Đang hoạt động</div></div>
+        <div class="stat"><div class="num" style="color:#dc2626" id="stBlocked">0</div><div class="lbl">⛔ Hết hạn / Khóa</div></div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:8px;">➕ Cấp quyền nhanh cho 1 Gmail mới</div>
+        <div class="row">
+          <input type="email" id="addEmail" placeholder="Nhập Gmail giáo viên (vd: colan@gmail.com)" style="flex:1;min-width:210px;" />
+          <input type="text" id="addNote" placeholder="Ghi chú (Trường / SĐT...)" style="min-width:170px;" />
+          <select id="addPlan">
+            <option value="1_year">Gói 1 năm (365 ngày)</option>
+            <option value="2_years">Gói 2 năm (730 ngày)</option>
+            <option value="lifetime">Gói Vĩnh viễn</option>
+          </select>
+          <button class="btn green" id="btnQuickApprove">✓ Phê duyệt ngay</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+          <div class="row" id="filterBtns">
+            <button class="btn primary" data-f="all">Tất cả</button>
+            <button class="btn" data-f="pending">⏳ Chờ duyệt</button>
+            <button class="btn" data-f="approved">✅ Đang hoạt động</button>
+            <button class="btn" data-f="blocked">⛔ Hết hạn / Khóa</button>
+          </div>
+          <input type="text" id="searchIn" placeholder="Tìm theo Gmail..." style="min-width:200px;" />
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Gmail &amp; Ghi chú</th>
+                <th>Trạng thái</th>
+                <th>Gói &amp; Hạn dùng</th>
+                <th>Phê duyệt 1 chạm</th>
+              </tr>
+            </thead>
+            <tbody id="usersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBPpISqyTDDvcfvMHnYBbBFWKdO_jq_tnw",
+      authDomain: "latex-equation-mathtype.firebaseapp.com",
+      databaseURL: "https://latex-equation-mathtype-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "latex-equation-mathtype",
+      storageBucket: "latex-equation-mathtype.firebasestorage.app",
+      messagingSenderId: "922556621734",
+      appId: "1:922556621734:web:4bbfe2acf64b3e781ca567"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    const emailToKey = (e) => String(e || "").trim().toLowerCase().replace(/[.#$\[\]\/]/g, ",");
+    const fmtDate = (iso) => {
+      if (!iso) return "Vĩnh viễn";
+      const d = new Date(iso);
+      return isNaN(d) ? "" : d.toLocaleDateString("vi-VN");
+    };
+    const PLAN_DAYS = { "1_year": 365, "2_years": 730, "lifetime": null };
+    const PLAN_NAMES = { "1_year": "Gói 1 năm", "2_years": "Gói 2 năm", "lifetime": "Vĩnh viễn", "none": "Chưa duyệt" };
+
+    let allUsers = [];
+    let curFilter = "all";
+    let adminEmail = "";
+
+    function effStatus(u) {
+      if (u.status === "approved") {
+        if (u.plan === "lifetime" || !u.expires_at) return "approved";
+        return new Date(u.expires_at).getTime() > Date.now() ? "approved" : "expired";
+      }
+      return u.status || "pending";
+    }
+
+    function renderTable() {
+      const q = (document.getElementById("searchIn").value || "").trim().toLowerCase();
+      let cPend = 0, cAct = 0, cBlk = 0;
+      allUsers.forEach((u) => {
+        const s = effStatus(u);
+        if (s === "pending") cPend++;
+        else if (s === "approved") cAct++;
+        else cBlk++;
+      });
+      document.getElementById("stTotal").textContent = allUsers.length;
+      document.getElementById("stPending").textContent = cPend;
+      document.getElementById("stActive").textContent = cAct;
+      document.getElementById("stBlocked").textContent = cBlk;
+
+      const list = allUsers.filter((u) => {
+        if (q && !(u.email || "").toLowerCase().includes(q) && !(u.note || "").toLowerCase().includes(q)) return false;
+        const s = effStatus(u);
+        if (curFilter === "pending") return s === "pending";
+        if (curFilter === "approved") return s === "approved";
+        if (curFilter === "blocked") return s === "expired" || s === "revoked";
+        return true;
+      });
+      const tbody = document.getElementById("usersBody");
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#64748b;padding:20px;">Chưa có tài khoản nào.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = "";
+      list.forEach((u) => {
+        const s = effStatus(u);
+        const badge = s === "approved"
+          ? '<span class="badge b-ok">✅ Đang hoạt động</span>'
+          : (s === "pending" ? '<span class="badge b-pending">⏳ Chờ duyệt</span>' : `<span class="badge b-err">${s === "expired" ? "⌛ Hết hạn" : "🔒 Đã khóa"}</span>`);
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><b>${u.email}</b><div style="font-size:11.5px;color:#64748b;">${u.note || u.display_name || ""} ${u.machine ? "• " + u.machine : ""}</div></td>
+          <td>${badge}</td>
+          <td><b>${PLAN_NAMES[u.plan] || u.plan || "—"}</b><div style="font-size:11.5px;color:#64748b;">HSD: ${u.plan === "lifetime" ? "Vĩnh viễn" : (u.expires_at ? fmtDate(u.expires_at) : "—")}</div></td>
+          <td><div class="row"></div></td>
+        `;
+        const box = tr.querySelector("td:last-child .row");
+        const mk = (txt, cls, fn) => {
+          const b = document.createElement("button");
+          b.className = "btn " + cls; b.textContent = txt; b.onclick = fn; return b;
+        };
+        box.append(
+          mk("1 năm", "p1", () => approveUser(u.email, "1_year", u.note || "")),
+          mk("2 năm", "p2", () => approveUser(u.email, "2_years", u.note || "")),
+          mk("Vĩnh viễn", "plife", () => approveUser(u.email, "lifetime", u.note || "")),
+          mk("Khóa", "red", () => db.ref("mtb_users/" + emailToKey(u.email)).update({ status: "revoked" })),
+          mk("✕", "", () => { if (confirm("Xóa " + u.email + "?")) db.ref("mtb_users/" + emailToKey(u.email)).remove(); })
+        );
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function approveUser(email, plan, note) {
+      const clean = String(email || "").trim().toLowerCase();
+      if (!clean.includes("@")) return alert("Gmail không hợp lệ!");
+      const days = PLAN_DAYS[plan];
+      const now = new Date();
+      const exp = days ? new Date(now.getTime() + days * 86400000).toISOString() : null;
+      const ref = db.ref("mtb_users/" + emailToKey(clean));
+      const snap = await ref.once("value");
+      const old = snap.val() || {};
+      await ref.set({
+        email: clean,
+        display_name: old.display_name || clean.split("@")[0],
+        status: "approved",
+        plan,
+        approved_at: now.toISOString(),
+        expires_at: exp,
+        approved_by: adminEmail,
+        machine: old.machine || "",
+        created_at: old.created_at || now.toISOString(),
+        last_seen: old.last_seen || "",
+        note: note || old.note || "",
+      });
+    }
+
+    document.getElementById("btnQuickApprove").onclick = async () => {
+      const em = document.getElementById("addEmail").value.trim();
+      const nt = document.getElementById("addNote").value.trim();
+      const pl = document.getElementById("addPlan").value;
+      if (!em) return alert("Hãy nhập Gmail giáo viên!");
+      await approveUser(em, pl, nt);
+      document.getElementById("addEmail").value = "";
+      document.getElementById("addNote").value = "";
+    };
+
+    document.querySelectorAll("#filterBtns button").forEach((btn) => {
+      btn.onclick = () => {
+        curFilter = btn.dataset.f;
+        document.querySelectorAll("#filterBtns button").forEach((b) => b.className = b === btn ? "btn primary" : "btn");
+        renderTable();
+      };
+    });
+    document.getElementById("searchIn").addEventListener("input", renderTable);
+
+    document.getElementById("btnGoogleLogin").onclick = async () => {
+      const errBox = document.getElementById("loginErr");
+      errBox.style.display = "none";
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      try {
+        await auth.signInWithPopup(provider);
+      } catch (e) {
+        errBox.textContent = "Lỗi đăng nhập Google: " + e.message;
+        errBox.style.display = "block";
+      }
+    };
+    document.getElementById("btnLogout").onclick = () => auth.signOut();
+
+    auth.onAuthStateChanged(async (user) => {
+      const errBox = document.getElementById("loginErr");
+      if (!user) {
+        document.getElementById("loginView").hidden = false;
+        document.getElementById("dashView").hidden = true;
+        document.getElementById("adminUserBar").hidden = true;
+        return;
+      }
+      const em = (user.email || "").toLowerCase();
+      try {
+        const snap = await db.ref("mtb_admins/" + emailToKey(em)).once("value");
+        if (snap.val() !== true) {
+          errBox.textContent = "⛔ Tài khoản " + em + " chưa được cấp quyền Admin trong nhánh mtb_admins trên Firebase.";
+          errBox.style.display = "block";
+          await auth.signOut();
+          return;
+        }
+        adminEmail = em;
+        document.getElementById("adminEmailLbl").textContent = "👑 " + em;
+        document.getElementById("loginView").hidden = true;
+        document.getElementById("dashView").hidden = false;
+        document.getElementById("adminUserBar").hidden = false;
+
+        db.ref("mtb_users").on("value", (s) => {
+          const raw = s.val() || {};
+          allUsers = Object.values(raw).filter((x) => x && x.email);
+          allUsers.sort((a, b) => (effStatus(a) === "pending" ? -1 : 1));
+          renderTable();
+        });
+      } catch (e) {
+        errBox.textContent = "Lỗi kiểm tra quyền Admin trên Firebase: " + e.message;
+        errBox.style.display = "block";
+      }
+    });
+  </script>
+</body>
+</html>
